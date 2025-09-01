@@ -1,0 +1,194 @@
+---
+title: "Chonkiness of Palmer Penguins"
+author: "C.S. Stratton"
+date: "2025-08-27"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)  
+library(dplyr)
+library(knitr)    
+library(leaflet)
+library(hexbin)
+library(ggplot2)
+library(ggfortify)
+library(emmeans)
+library(multcomp)
+library(multcompView)
+library(HH)
+
+penguins <- read.csv("penguins_dataset.csv")
+
+#knitr::opts_chunk$set(include = FALSE)
+```
+
+<center>
+![](images/palmerpenguinslogo.png){width=50%}
+</center>
+
+<span style="color: blueviolet;">For this assignment I chose to use the extended version of "Palmer Penguins Dataset" that can be downloaded on the [kaggle datasets](https://www.kaggle.com/datasets/samybaladram/palmers-penguin-dataset-extended) website.]</span>
+
+[This dataset was collected from 2021 to 2025 by the [<u>Palmer Station Long Term Ecological Research Program</u>] (LTER). It includes three species of penguin (Adelie, Chinstrap, Gentoo) and has data from `r ncol(penguins)` different variables collected from `r nrow(penguins)` penguins.]{style="color:blueviolet"}
+
+```{r Palmer Station Map, echo=FALSE}
+leaflet() %>%
+  setView(-64.0500, -64.77500, zoom = 13) %>%
+  addTiles() %>%
+  addMarkers(-64.0500, -64.77400, popup = "Palmer Research Station")
+```
+
+![](images/palmer_penguin_species.png) [The three species of penguins. Adelie (*Pygoscelis adeliae*), Chinstrap (*Pygoscelis antarcticus*), and Gentoo(*Pygoscelis papua*) - (artwork by @allison_horst)]{style="color:green"}
+
+The first thing I chose to look at was the average body mass of the adults of each species, to better picture their size differences.
+
+```{r penguins body mass table, echo=FALSE}
+
+average_body_mass <- penguins %>%
+  group_by (species) %>%
+  filter(life_stage == "adult") %>%
+  summarise(
+    individuals = n(),
+    mean = mean(body_mass_g),
+    sd = sd(body_mass_g))
+
+kable(average_body_mass, caption = 'Table 1. The mean and standard deviation of body mass for the three species of penguins.', digits = c(0, 0, 2, 1))
+```
+
+```{r penguins body mass graph, echo=FALSE, message=FALSE, warning=FALSE}
+adults <- penguins %>%
+  filter(life_stage == "adult")
+
+ggplot(adults, aes(x = species, y = body_mass_g, shape = species, color = species)) +
+  geom_boxplot() +
+  geom_point(size = 2) +
+  xlab("Species") +
+  ylab("Body Mass (g)") +
+  scale_color_manual(values = c(Adelie="darkgreen", Chinstrap="deepskyblue2", Gentoo="orange2")) +
+  theme_bw()
+
+ggsave("outputs/body_massxspecies.png")
+```
+
+[Figure 1. Boxplot of the body mass for each penguin species in the study]{style="color:green"}
+
+
+
+The next thing I wanted to look at was if the health metric of the penguins was related to their diet. To simplify things I only used data from Adalie penguins since they had the highest number of observations.
+
+
+```{r penguins diet and health, echo=FALSE, message=FALSE, warning=FALSE}
+
+adelie <- penguins %>%
+  filter(species == "Adelie") %>%
+  filter(life_stage != "chick")
+
+grouped_diet <- adelie %>% group_by(diet, health_metrics)
+
+grouped_diet$health_metrics <- as.factor(grouped_diet$health_metrics)
+
+grouped_diet$health_metrics <- factor(grouped_diet$health_metrics, levels = c("underweight", "healthy", "overweight"))
+
+dietxhealth_groupednumber <-  grouped_diet %>%
+  summarise(
+    number_of_individuals = n())
+
+
+ggplot(dietxhealth_groupednumber, aes(x = (diet),y = (number_of_individuals), fill = health_metrics, group = health_metrics)) +
+  geom_col(position = "dodge") +
+  xlab("Health Grouped by Diet") +
+  ylab("Individuals (n)") +
+  scale_fill_manual(values = c(underweight="skyblue2",
+  healthy="blue", overweight="navyblue")) +
+  theme_bw() +
+  guides(fill = guide_legend(title = "Health Metric"))
+
+ggsave("outputs/healthxdiet.png")
+```
+
+[Figure 2. Bar graph of the number of individuals under each health metric grouped by diet]{style="color:green"}
+
+
+Based on this I ran a 1-way Anova comparing body mass to diet in Adelie penguins
+
+
+```{r dietbm model, echo=FALSE}
+model_dietbm <- lm(body_mass_g ~ diet, data = adelie)
+anova(model_dietbm)
+summary(model_dietbm)
+```
+
+
+Here is also a human-friendly visual of the average body mass for each diet
+
+
+```{r dietbm figure, echo=FALSE, message=FALSE, warning=FALSE}
+dietbm_summary <- adelie %>%
+  group_by(diet) %>%
+  summarise(
+    meanbm = mean(body_mass_g),
+    sebm = sd(body_mass_g)/sqrt(n()))
+
+ggplot(dietbm_summary, aes(x = diet, y = meanbm,
+                   colour = diet, group = diet)) +
+  geom_point(size = 3) +
+  geom_line() +
+  geom_errorbar(aes(ymin = meanbm - sebm,
+                    ymax = meanbm + sebm), width = 0.4, size = 1) +
+  xlab("Mean Body Mass (g)") +
+  ylab("Diet") +
+  theme_bw() +
+  theme(legend.position = "none")
+
+ggsave("outputs/body_massxdiet.png")
+```
+
+[Figure 3. Graph of the mean body mass of adelie penguins grouped by diet +/-SE]{style="color:green"}
+
+Now lets take a look at the top ten ranked chonkiest penguins in the dataset
+
+
+```{r top 10 chonkiest, echo=FALSE}
+
+top_10 <- penguins %>%
+  mutate(bm_fl = body_mass_g/flipper_length_mm) %>%
+  arrange(-body_mass_g) %>% 
+  slice(1:10) %>%
+  dplyr::select(c(species, island, body_mass_g, bill_length_mm, bill_depth_mm, flipper_length_mm, sex, diet, year, bm_fl))
+
+kable(top_10, caption = 'Table 2. The 10 penguins with the highest body mass (g).', digits = c(0, 0, 0, 1, 1, 0, 0, 0, 0, 2))
+```
+
+
+[Look at number 10 go! Climbing the ranks while on a squid diet!]{style="color:blueviolet"}
+
+For even cuter context the smallest adelie chick had a body mass of `r min(penguins$body_mass_g)` grams and the smallest flipper size was a chick with flippers that were `r min(penguins$flipper_length_mm)`mm long
+
+This table had me curious about bill length versus bill depth correlation (*looking at you number 9 with your beautiful long shallow schnozz*) which led me to my next figure
+
+
+```{r bill, echo=FALSE}
+
+penguins$species <- as.factor(penguins$species)
+
+model_bill <- lm(bill_depth_mm ~ bill_length_mm + species, data = penguins)
+model_bill_predict <- predict(model_bill)
+
+ggplot(penguins, aes(x = bill_length_mm, y = bill_depth_mm, color = species)) +
+  geom_point(size = 1) +
+  geom_line(aes(y=model_bill_predict), linewidth = 1) +
+  xlab("Bill Length (mm)") +
+  ylab("Bill Depth (mm)") +
+  scale_color_manual(values = c(Adelie="darkgreen", Chinstrap="deepskyblue2", Gentoo="orange2")) +
+  theme_bw()
+```
+
+[Figure 4. Scatterplot of bill depth as a factor of bill length groups by species]{style="color:green"}
+
+Turns out there's some goofy outliers but the general trend correlative trend remains (p = 2e-16)
+
+Finally I'll leave you with a super important video that relates to a variable that **SHOULD** have been included in the dataset 🐧🐧🐧
+
+<iframe width="610" height="348" src="https://www.youtube.com/embed/qvY0BdJ8KV4" data-external="1">
+
+</iframe>
