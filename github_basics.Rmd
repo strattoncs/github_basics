@@ -1,10 +1,12 @@
 ---
-title: "Chonkiness of Palmer Penguins"
+title: "Important Information on the Palmer Penguins"
 author: "C.S. Stratton"
-date: "2025-08-27"
-runtime: shiny
+date: "`r Sys.Date()`"
+#runtime: shiny
 output:
   html_document:
+    toc: True
+    toc_float: True
     theme: 
       bg: "#F5F5F5"
       fg: "#4700A3"
@@ -13,9 +15,40 @@ output:
       success: "#009E73"
       base_font:
         google: "Crimson Text"
-      font_scale: 1.25
       bslib: true
 ---
+<style type="text/css">
+
+body{ /* Normal  */
+      font-size: 20px;
+      text-align: justified;
+}
+.author {
+  font-size: 20px;
+  color: Black;
+  text-align: center;
+}
+h1.title { /* Title*/
+  font-size: 42px;
+  color: Black;
+  text-align: center;
+}
+h1 { /* Header 1 */
+  font-size: 30px;
+  color: Black;
+  font-weight: bold;
+}
+
+h2 { /* Header 2 */
+  font-size: 30px;
+  color: Black;
+  }
+  
+p.caption{
+  font-size: 14px;
+}
+</style>
+
 ---
 
 ```{r setup, include=FALSE}
@@ -39,9 +72,9 @@ penguins <- read.csv("penguins_dataset.csv")
 
 ```
 
-```{r}
+```{r bs_theme, echo=FALSE}
 # bslib::bs_theme_preview()
-bslib::bs_themer()
+# bslib::bs_themer()
 ```
 
 
@@ -49,22 +82,31 @@ bslib::bs_themer()
 ![](images/palmerpenguinslogo.png){width=50%}  
 </center>
   
+<br>
   
-For this assignment I chose to use the extended version of "Palmer Penguins Dataset" that can be downloaded on the [kaggle datasets](https://www.kaggle.com/datasets/samybaladram/palmers-penguin-dataset-extended) website.]  
+# Introduction
   
-[This dataset was collected from 2021 to 2025 by the [<u>Palmer Station Long Term Ecological Research Program</u>] (LTER). It includes three species of penguin (Adelie, Chinstrap, Gentoo) and has data from `r ncol(penguins)` different variables collected from `r nrow(penguins)` penguins.]{style="color:blueviolet"}  
+For this assignment I chose to use the extended version of "Palmer Penguins Dataset" that can be downloaded on the [kaggle datasets](https://www.kaggle.com/datasets/samybaladram/palmers-penguin-dataset-extended) website.  
   
-<center>
-```{r Palmer Station Map, echo=FALSE}
+This dataset was collected from 2021 to 2025 by the [Palmer Station Long Term Ecological Research Program](https://lternet.edu/site/palmer-antarctica-lter/) (LTER). It includes three species of penguin (Adelie, Chinstrap, Gentoo) and has data from `r ncol(penguins)` different variables collected from `r nrow(penguins)` penguins.
+  
+# Map of Palmer Research Station
+
+```{r Palmer Station Map, echo=FALSE, fig.align="center"}
 leaflet() %>%
   setView(-64.0500, -64.77500, zoom = 13) %>%
   addTiles() %>%
   addMarkers(-64.0500, -64.77400, popup = "Palmer Research Station")
 ```
-</center>
-  
+
+
+
 ![](images/palmer_penguin_species.png) [The three species of penguins. Adelie (*Pygoscelis adeliae*), Chinstrap (*Pygoscelis antarcticus*), and Gentoo(*Pygoscelis papua*) - (artwork by @allison_horst)]{style="color:green"}  
   
+# Size Comparison by Species
+
+<br>
+
 The first thing I chose to look at was the average body mass of the adults of each species, to better picture their size differences.  
   
 ```{r penguins body mass table, echo=FALSE}
@@ -97,7 +139,9 @@ ggsave("outputs/body_massxspecies.png")
 
 [Figure 1. Boxplot of the body mass for each penguin species in the study]{style="color:green"}  
   
+# Does Diet Affect Health Metrics?
 
+<br>
 
 The next thing I wanted to look at was if the health metric of the penguins was related to their diet. To simplify things I only used data from Adalie penguins since they had the highest number of observations.  
   
@@ -133,6 +177,9 @@ ggsave("outputs/healthxdiet.png")
 
 [Figure 2. Bar graph of the number of individuals under each health metric grouped by diet]{style="color:green"}  
   
+# Does Diet Affect Body Mass?
+
+<br>
 
 Based on this I ran a 1-way Anova comparing body mass to diet in Adelie penguins  
   
@@ -168,6 +215,10 @@ ggsave("outputs/body_massxdiet.png")
 
 [Figure 3. Graph of the mean body mass of adelie penguins grouped by diet +/-SE]{style="color:green"}  
   
+# The Top 10 Largest Penguins
+
+<br>
+
 Now lets take a look at the top ten ranked chonkiest penguins in the dataset  
   
 
@@ -177,16 +228,21 @@ top_10 <- penguins %>%
   mutate(bm_fl = body_mass_g/flipper_length_mm) %>%
   arrange(-body_mass_g) %>% 
   slice(1:10) %>%
-  dplyr::select(c(species, island, body_mass_g, bill_length_mm, bill_depth_mm, flipper_length_mm, sex, diet, year, bm_fl))
+  mutate(rank = row_number()) %>%
+  dplyr::select(c(rank, species, island, body_mass_g, bill_length_mm, bill_depth_mm, flipper_length_mm, sex, diet, year, bm_fl))
 
-kable(top_10, caption = 'Table 2. The 10 penguins with the highest body mass (g).', digits = c(0, 0, 0, 1, 1, 0, 0, 0, 0, 2))
+kable(top_10, caption = 'Table 2. The 10 penguins with the highest body mass (g).', digits = c(0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 2))
 ```
 
 
 Look at number 10 go! Climbing the ranks while on a squid diet!
   
 For even cuter context the smallest adelie chick had a body mass of `r min(penguins$body_mass_g)` grams and the smallest flipper size was a chick with flippers that were `r min(penguins$flipper_length_mm)`mm long  
-  
+ 
+# The Diversity of Penguin Bills
+ 
+<br>
+
 This table had me curious about bill length versus bill depth correlation (*looking at you number 9 with your beautiful long shallow schnozz*) which led me to my next figure  
   
 
@@ -210,6 +266,10 @@ ggplot(penguins, aes(x = bill_length_mm, y = bill_depth_mm, color = species)) +
   
 Turns out there's some goofy outliers but the general trend correlative trend remains (p = 2e-16)  
   
+# A Super Important Anecdote
+ 
+<br>
+
 Finally I'll leave you with a super important video that relates to a variable that **SHOULD** have been included in the dataset 🐧🐧🐧  
   
 <iframe width="610" height="348" src="https://www.youtube.com/embed/qvY0BdJ8KV4" data-external="1">
